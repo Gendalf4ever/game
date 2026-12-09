@@ -146,40 +146,56 @@ class GameView(arcade.View):
     def on_mouse_press(self, x: float, y: float, button: int, modifiers: int) -> None:
         if button != arcade.MOUSE_BUTTON_LEFT:
             return
-
         world_mouse_x = x + self.cam_x
+        world_mouse_y = float(y)
+        
         if world_mouse_x < self.active_player.x:
             self.active_player.facing = -1
         elif world_mouse_x > self.active_player.x:
             self.active_player.facing = 1
-
+        
         if self.active_player == self.mark:
-            weapon_bonus = {
-                "katana": (135.0, 45),
-                "axe": (120.0, 60),
-                "bat": (145.0, 35), 
-            }.get(self.mark.current_weapon or "", (125.0, 45))
-            radius, damage = weapon_bonus
-        else:
-            radius = 85.0
+            weapon_stats = {
+                "katana": (115.0, 45),
+                "axe": (105.0, 65),
+                "bat": (125.0, 35),
+            }.get(self.mark.current_weapon or "", (115.0, 45))
+            reach, damage = weapon_stats
+        else: 
+            reach = 95.0
             damage = 25
-
-        self.attack_effect_timer = 0.15
-        self.attack_effect_pos = (self.active_player.x, self.active_player.y)
-        self.attack_effect_radius = radius
-
+        
+        best_enemy: Enemy | None = None
+        best_score: float | None = None
+        
         for enemy in self.enemies:
             if not enemy.alive:
                 continue
-            dist = math.hypot(enemy.x - self.active_player.x, enemy.y - self.active_player.y)
-            if dist <= radius + max(enemy.width, enemy.height) * 0.5:
-                kb_dir = 1.0 if enemy.x >= self.active_player.x else -1.0
-                kb_scale = 0.25 if getattr(enemy, "is_boss", False) else 1.0
-                enemy.take_damage(
-                    damage,
-                    knockback_x=kb_dir * 220.0 * kb_scale,
-                    knockback_y=160.0 * kb_scale,
-                )
+            dist_to_player = math.hypot(
+                enemy.x - self.active_player.x,
+                enemy.y - self.active_player.y,
+            )
+            max_dist = reach + max(enemy.width, enemy.height) * 0.5
+            if dist_to_player > max_dist:
+                continue
+            
+            dist_to_cursor = math.hypot(
+                enemy.x - world_mouse_x,
+                enemy.y - world_mouse_y,
+            )
+            score = dist_to_cursor * 0.6 + dist_to_player * 0.4
+            if best_score is None or score < best_score:
+                best_score = score
+                best_enemy = enemy
+        
+        if best_enemy is not None:
+            kb_dir = 1.0 if best_enemy.x >= self.active_player.x else -1.0
+            kb_scale = 0.25 if getattr(best_enemy, "is_boss", False) else 1.0
+            best_enemy.take_damage(
+                damage,
+                knockback_x=kb_dir * 180 * kb_scale,
+                knockback_y=120.0 * kb_scale
+            )    
         
 
     def _setup_level_encounters(self) -> None:
