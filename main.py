@@ -153,8 +153,12 @@ class GameView(arcade.View):
             self.active_player.facing = 1
 
         if self.active_player == self.mark:
-            radius = 125.0
-            damage = 45
+            weapon_bonus = {
+                "katana": (135.0, 45),
+                "axe": (120.0, 60),
+                "bat": (145.0, 35), 
+            }.get(self.mark.current_weapon or "", (125.0, 45))
+            radius, damage = weapon_bonus
         else:
             radius = 85.0
             damage = 25
@@ -335,9 +339,24 @@ class GameView(arcade.View):
         #enemy spawn
         alive_enemies = [e for e in self.enemies if e.alive]
         for enemy in alive_enemies:
-            enemy.update_ai(self.active_player.x)
+            #attack nearest character
+            dist_mark = math.hypot(enemy.x - self.mark.x, enemy.y - self.mark.y)
+            dist_sylvia = math.hypot(enemy.x - self.sylvia.x, enemy.y - self.sylvia.y)
+            nearest_hero = self.mark if dist_mark <= dist_sylvia else self.sylvia
+            
+            enemy.update_ai(self.active_player.x, dt)
             enemy.update_world(dt, self.level.blocks, self.level.width)
+            enemy.try_attack(nearest_hero)
         self.enemies = alive_enemies
+        
+        if self.active_player.hp <= 0:
+            if self.companion.hp > 0:
+                self.swap_character()
+            else:
+                self.mark.hp = self.mark.stats.max_hp
+                self.sylvia.hp = self.sylvia.stats.max_hp
+                self.load_level(self.current_level_index)
+                return
         
         if len(self.enemies) == 0:
             if self.remaining_to_spawn > 0:

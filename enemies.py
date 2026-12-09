@@ -10,6 +10,9 @@ class EnemyStats:
     width: float = 42.0
     height: float = 54.0
     aggro_range: float = 500.0
+    attack_damage: int = 12
+    attack_range: float = 56.0
+    attack_cooldown: float = 1.0
     color: tuple[int, int, int] = (230, 70, 70)
 
 class Enemy:
@@ -24,6 +27,8 @@ class Enemy:
         self.hp = self.stats.hp
         self.alive = True
         self.on_ground = False
+        self.attack_timer = 0.0
+        self.hit_stun_timer = 0.0
 
     def take_damage(self, amount: int, knockback_x: float = 0.0, knockback_y: float = 0.0) -> None:
         if not self.alive:
@@ -36,10 +41,31 @@ class Enemy:
         if self.hp <= 0:
             self.hp = 0
             self.alive = False
-
-    def update_ai(self, target_x: float) -> None:
+    # enemy attack
+    def try_attack(self, target) -> int:
+        if not self.alive or self.attack_timer > 0.0 or self.hit_stun_timer > 0.0:
+            return 0
+        
+        dist_x = abs(target.x - self.x)
+        dist_y = abs(target.y - self.y)
+        reach_x = self.stats.attack_range + target.stats.width * 0.5
+        reach_y = max(self.height, target.stats.height) * 0.85
+        
+        if dist_x <= reach_x and dist_y <= reach_y:
+            self.attack_timer = self.stats.attack_cooldown
+            dmg = self.stats.attack_damage
+            target.hp = max(0, target.hp - dmg)
+            return dmg
+        return 0
+    def update_ai(self, target_x: float, dt: float = 0.0) -> None:
         if not self.alive:
             return
+        
+        if self.attack_timer > 0.0:
+            self.attack_timer = max(0.0, self.attack_timer - dt)
+        if self.hit_stun_timer > 0.0:
+            self.hit_stun_timer = max(0.0, self.hit_stun_timer - dt)    
+        
         dx = target_x - self.x
         if abs(dx) <= self.stats.aggro_range and abs(dx) > 14.0:
             self.vx = self.stats.move_speed if dx > 0 else -self.stats.move_speed
