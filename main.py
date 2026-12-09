@@ -10,8 +10,8 @@ MIN_WAVE_SIZE = 3
 MAX_WAVE_SIZE = 7
 
 LEVEL_CONFIGS = [
-    {"mode": "waves", "enemy_budget": 20},
-    {"mode": "waves", "enemy_budget": 30},
+    {"mode": "waves", "enemy_budget": 1}, #20
+    {"mode": "waves", "enemy_budget": 1}, #30 
     {"mode": "boss", "enemy_budget": 0},
 ]
 LEVEL_FILES = [
@@ -63,6 +63,7 @@ class GameView(arcade.View):
         #characters
         self.mark  = Character(CHARACTER_CONFIGS["mark"], x=280.0, y=250.0)
         self.sylvia = Character(CHARACTER_CONFIGS["sylvia"], x=190.0, y=250.0)
+        self.mark_aoe_cooldown = 0.0
         
         #active player and companion
         self.active_player = self.mark
