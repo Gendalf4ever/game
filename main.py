@@ -3,7 +3,17 @@ from pathlib import Path
 from characters import CHARACTER_CONFIGS, Character
 from levels import load_txt_level
 import math
+from enemies import EnemyStats, Enemy
+import random
 
+MIN_WAVE_SIZE = 3
+MAX_WAVE_SIZE = 7
+
+LEVEL_CONFIGS = [
+    {"mode": "waves", "enemy_budget": 20},
+    {"mode": "waves", "enemy_budget": 30},
+    {"mode": "boss", "enemy_budget": 0},
+]
 LEVEL_FILES = [
     Path("levels/level1.txt"),
     Path("levels/level2.txt"),
@@ -20,6 +30,16 @@ DEFAULT_KEYMAP = {
     "SWAP_WEAPON": (arcade.key.Q, arcade.key.E),
     "SKILL": (arcade.key.F,)
 }
+BOSS_STATS = EnemyStats(
+    name="Boss",
+    hp=1000,
+    move_speed = 110.0,
+    gravity = 1400.0,
+    width = 88.0,
+    height = 110.0,
+    aggro_range=3000.0,
+    color=(175, 45, 190),
+)
 
 
 window = arcade.Window(fullscreen=True)
@@ -51,7 +71,137 @@ class GameView(arcade.View):
         self.current_level_index = 0
         self.level = load_txt_level(LEVEL_FILES[self.current_level_index], TILE_SIZE)
         self._apply_spawns()
+
+        #aoe
+        self.attack_effect_timer = 0.0
+        self.attack_effect_pos = (0.0, 0.0)
+        self.attack_effect_radius = 120.0
+
+        #enemies
+        self.enemies: list[Enemy] = []
+        self.total_level_enemies = 0
+        self.remaining_to_spawn = 0
+        self.wave_number = 0
+
+        self.current_level_index = 0
+        self.level = load_txt_level(LEVEL_FILES[self.current_level_index], TILE_SIZE)
+        self._apply_spawns()
+        self._setup_level_encounters()
+
+    def _find_spawn_y_above_blocks(self, x: float, fallback_y: float) -> float:
+        highest_top: float | None = None
+        for b in self.level.blocks:
+            half_w = b.width / 2.0
+            if (b.x - half_w) <= x <= (b.x + half_w):
+                top_y = b.y + b.height / 2.0
+                if highest_top is None or top_y > highest_top:
+                    highest_top = top_y
+        if highest_top is not None:
+            return highest_top + 40.0
+        return fallback_y
+
+    def _spawn_next_wave(self) -> None:
+        if self.remaining_to_spawn <= 0:
+            return
+
+        wave_count = min(
+            random.randint(MIN_WAVE_SIZE, MAX_WAVE_SIZE),
+            self.remaining_to_spawn,
+        )
+        self.wave_number += 1
+
+        view_w = float(self.window.width)
+        margin = 90.0
+        enemy_half_w = 24.0
+        min_x = enemy_half_w + 10.0
+        max_x = max(min_x, self.level.width - enemy_half_w - 10.0)
+        for i in range(wave_count):
+            from_right = (i % 2 == 0)
+            if from_right:
+                raw_x = self.cam_x + view_w + margin + i * 55.0
+            else:
+                raw_x = self.cam_x - margin - i * 55.0
+
+            if raw_x > max_x:
+                raw_x = max(min_x, min(max_x, self.cam_x - margin - i * 55.00))
+            if raw_x < min_x:
+                raw_x = max(min_x, min(max_x, self.cam_x + view_w + margin + i * 55.0))
+
+            spawn_x = max(min_x, min(max_x, raw_x))
+            spawn_y = self._find_spawn_y_above_blocks(spawn_x, self.level.mark_spawn[1] + 40.0)
+            self.enemies.append(Enemy(x=spawn_x, y=spawn_y))
+
+        self.remaining_to_spawn -= wave_count
+
+
+    def _go_to_next_level(self) -> None:
+        next_index = self.current_level_index + 1
+        if next_index < len(LEVEL_FILES) and LEVEL_FILES[next_index].exists():
+            self.current_level_index = next_index
+            self.level = load_txt_level(LEVEL_FILES[self.current_level_index], TILE_SIZE)
+            self._apply_spawns()
+            self._setup_level_encounters()
+
+    def on_mouse_press(self, x: float, y: float, button: int, modifiers: int) -> None:
+        if button != arcade.MOUSE_BUTTON_LEFT:
+            return
+
+        world_mouse_x = x + self.cam_x
+        if world_mouse_x < self.active_player.x:
+            self.active_player.facing = -1
+        elif world_mouse_x > self.active_player.x:
+            self.active_player.facing = 1
+
+        if self.active_player == self.mark:
+            radius = 125.0
+            damage = 45
+        else:
+            radius = 85.0
+            damage = 25
+
+        self.attack_effect_timer = 0.15
+        self.attack_effect_pos = (self.active_player.x, self.active_player.y)
+        self.attack_effect_radius = radius
+
+        for enemy in self.enemies:
+            if not enemy.alive:
+                continue
+            dist = math.hypot(enemy.x - self.active_player.x, enemy.y - self.active_player.y)
+            if dist <= radius + max(enemy.width, enemy.height) * 0.5:
+                kb_dir = 1.0 if enemy.x >= self.active_player.x else -1.0
+                kb_scale = 0.25 if getattr(enemy, "is_boss", False) else 1.0
+                enemy.take_damage(
+                    damage,
+                    knockback_x=kb_dir * 220.0 * kb_scale,
+                    knockback_y=160.0 * kb_scale,
+                )
         
+
+    def _setup_level_encounters(self) -> None:
+        cfg = LEVEL_CONFIGS[self.current_level_index]
+        mode = cfg["mode"]
+        self.enemies: list[Enemy] = []
+        self.remaining_to_spawn = 0
+
+        if mode == "waves":
+            budget = cfg["enemy_budget"]
+            self.total_level_enemies = budget
+            self.remaining_to_spawn = budget
+            self.wave_number = 0
+            self._spawn_next_wave()
+        elif mode == "boss":
+            self.total_level_enemies = 1
+            boss_x = min(
+                self.level.width - 220.0,
+                max(250.0, self.level.mark_spawn[0] + 520.0),
+            )
+            boss_y = self._find_spawn_y_above_blocks(
+                boss_x, self.level.mark_spawn[1] + 60.0
+            )
+            boss = Enemy(x=boss_x, y=boss_y, stats=BOSS_STATS)
+            boss.is_boss = True
+            self.enemies.append(boss)
+
     def on_mouse_motion(self, x, y, dx, dy):  
         self.mouse_x = x
         self.mouse_y = y
@@ -158,6 +308,8 @@ class GameView(arcade.View):
         max_cam_x = max(0.0, self.level.width - self.window.width)
         clamped_target = max(0.0, min(max_cam_x, target_cam_x))
         self.cam_x += (clamped_target - self.cam_x) * min(1.0, dt * 8.0)
+        #enemy spawn
+
 
     def on_key_press(self, key: int, modifiers: int) -> None:
         if key in DEFAULT_KEYMAP["LEFT"]:
