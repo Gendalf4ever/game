@@ -220,12 +220,15 @@ class GameView(arcade.View):
         self.sylvia.x, self.sylvia.y = self.level.sylvia_spawn        
         self.sylvia.vx = 0.0
         self.sylvia.vy = 0.0
+
+        self.cam_x = max(0.0, self.active_player.x - self.window.width / 3.0)
     
     def load_level(self, index: int) -> None:
         if 0 <= index < len(LEVEL_FILES) and LEVEL_FILES[index].exists():
             self.current_level_index = index
             self.level = load_txt_level(LEVEL_FILES[index], TILE_SIZE)
-            self._apply_spawns()        
+            self._apply_spawns()
+            self._setup_level_encounters()        
         
     def swap_character(self) -> None:
         self.active_player, self.companion = self.companion, self.active_player    
@@ -268,7 +271,25 @@ class GameView(arcade.View):
             y=self.window.height - 35,
             color=(230, 230, 230),
             font_size=14,
-        )    
+        ) 
+
+    #enemy drawing
+        for enemy in self.enemies:
+            if enemy.alive:
+                enemy.x += offset_x
+                enemy.draw()
+                enemy.x -= offset_x
+
+        if self.attack_effect_timer > 0.0:
+            arcade.draw_circle_outline(
+                self.attack_effect_pos[0] + offset_x,
+                self.attack_effect_pos[1],
+                self.attack_effect_radius,
+                (255, 220, 80),
+                border_width=3,
+            )
+        remaining_total = len(self.enemies) + self.remaining_to_spawn
+
     
     def on_update(self, delta_time: float) -> None:
         dt = min(delta_time, 0.05)

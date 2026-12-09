@@ -98,7 +98,7 @@ class Enemy:
         )     
 
         #enemy hp bar
-        hp_ratio = max(0/0, self.hp / self.stats.hp)
+        hp_ratio = max(0.0, self.hp / self.stats.hp)
         bar_w = self.width
         bar_h = 6.0
         bar_y = self.y + half_h + 8.0
