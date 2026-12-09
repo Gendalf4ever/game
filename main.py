@@ -264,9 +264,12 @@ class GameView(arcade.View):
         self.active_player.draw()
         self.active_player.x -= offset_x
         
+        remaining_total = len(self.enemies) + self.remaining_to_spawn
+        
         arcade.draw_text(
             f"{self.active_player.stats.name} | HP: {self.active_player.hp}"
-            f"{self.active_player.current_weapon}",
+            f" {self.active_player.current_weapon} | Enemies: {remaining_total}",
+            
             x=20,
             y=self.window.height - 35,
             color=(230, 230, 230),
@@ -288,7 +291,7 @@ class GameView(arcade.View):
                 (255, 220, 80),
                 border_width=3,
             )
-        remaining_total = len(self.enemies) + self.remaining_to_spawn
+     
 
     
     def on_update(self, delta_time: float) -> None:
@@ -330,6 +333,17 @@ class GameView(arcade.View):
         clamped_target = max(0.0, min(max_cam_x, target_cam_x))
         self.cam_x += (clamped_target - self.cam_x) * min(1.0, dt * 8.0)
         #enemy spawn
+        alive_enemies = [e for e in self.enemies if e.alive]
+        for enemy in alive_enemies:
+            enemy.update_ai(self.active_player.x)
+            enemy.update_world(dt, self.level.blocks, self.level.width)
+        self.enemies = alive_enemies
+        
+        if len(self.enemies) == 0:
+            if self.remaining_to_spawn > 0:
+                self._spawn_next_wave()
+            else:
+                self._go_to_next_level()    
 
 
     def on_key_press(self, key: int, modifiers: int) -> None:
