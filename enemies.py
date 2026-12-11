@@ -5,13 +5,13 @@ from dataclasses import dataclass
 class EnemyStats:
     name: str = "Enemy"
     hp: int = 100
-    move_speed: float = 140.0
-    gravity: float = 1400.0
-    width: float = 42.0
-    height: float = 54.0
-    aggro_range: float = 500.0
+    move_speed: int = 140.0
+    gravity: int = 1400
+    width: int = 42
+    height: int = 54
+    aggro_range: int = 500
     attack_damage: int = 12
-    attack_range: float = 56.0
+    attack_range: int = 56
     attack_cooldown: float = 1.0
     color: tuple[int, int, int] = (230, 70, 70)
 
@@ -22,8 +22,8 @@ class Enemy:
         self.y = y
         self.width = self.stats.width
         self.height = self.stats.height
-        self.vx = 0.0
-        self.vy = 0.0
+        self.vx = 0
+        self.vy = 0
         self.hp = self.stats.hp
         self.alive = True
         self.on_ground = False

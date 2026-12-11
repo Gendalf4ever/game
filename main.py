@@ -20,8 +20,8 @@ LEVEL_FILES = [
     Path("levels/level2.txt"),
     Path("levels/level3.txt"),
 ]
-TILE_SIZE = 48.0
-FOLLOW_DISTANCE = 150.0
+TILE_SIZE = 48
+FOLLOW_DISTANCE = 150
 
 DEFAULT_KEYMAP = {
     "LEFT": (arcade.key.A , arcade.key.LEFT),
@@ -34,11 +34,11 @@ DEFAULT_KEYMAP = {
 BOSS_STATS = EnemyStats(
     name="Boss",
     hp=1000,
-    move_speed = 110.0,
-    gravity = 1400.0,
-    width = 88.0,
-    height = 110.0,
-    aggro_range=3000.0,
+    move_speed = 110,
+    gravity = 1400,
+    width = 88,
+    height = 110,
+    aggro_range=3000,
     color=(175, 45, 190),
 )
 
@@ -48,11 +48,11 @@ window = arcade.Window(fullscreen=True)
 class GameView(arcade.View):
     def __init__(self) -> None:
         super().__init__()
-        self.floor_y = 60.0
+        self.floor_y = 60
         self.left_pressed = False
         self.right_pressed = False
         
-        self.cam_x = 0.0
+        self.cam_x = 0
         self.mouse_x = 0   
         self.mouse_y = 0
         
@@ -62,9 +62,9 @@ class GameView(arcade.View):
         self.tick_counter_skill_timer = 0
         
         #characters
-        self.mark  = Character(CHARACTER_CONFIGS["mark"], x=280.0, y=250.0)
-        self.sylvia = Character(CHARACTER_CONFIGS["sylvia"], x=190.0, y=250.0)
-        self.mark_aoe_cooldown = 0.0
+        self.mark  = Character(CHARACTER_CONFIGS["mark"], x=280, y=250)
+        self.sylvia = Character(CHARACTER_CONFIGS["sylvia"], x=190, y=250)
+        self.mark_aoe_cooldown = 0
         
         #active player and companion
         self.active_player = self.mark
@@ -75,9 +75,9 @@ class GameView(arcade.View):
         self._apply_spawns()
 
         #aoe
-        self.attack_effect_timer = 0.0
-        self.attack_effect_pos = (0.0, 0.0)
-        self.attack_effect_radius = 120.0
+        self.attack_effect_timer = 0
+        self.attack_effect_pos = (0, 0)
+        self.attack_effect_radius = 120
 
         #enemies
         self.enemies: list[Enemy] = []
@@ -94,8 +94,8 @@ class GameView(arcade.View):
         self.left_pressed = False
         self.right_pressed = False
 
-    def _find_spawn_y_above_blocks(self, x: float, fallback_y: float) -> float:
-        highest_top: float | None = None
+    def _find_spawn_y_above_blocks(self, x: int, fallback_y: int) -> int:
+        highest_top: int | None = None
         for b in self.level.blocks:
             half_w = b.width / 2.0
             if (b.x - half_w) <= x <= (b.x + half_w):
@@ -116,25 +116,25 @@ class GameView(arcade.View):
         )
         self.wave_number += 1
 
-        view_w = float(self.window.width)
-        margin = 90.0
-        enemy_half_w = 24.0
-        min_x = enemy_half_w + 10.0
-        max_x = max(min_x, self.level.width - enemy_half_w - 10.0)
+        view_w = int(self.window.width)
+        margin = 90
+        enemy_half_w = 24
+        min_x = enemy_half_w + 10
+        max_x = max(min_x, self.level.width - enemy_half_w - 10)
         for i in range(wave_count):
             from_right = (i % 2 == 0)
             if from_right:
-                raw_x = self.cam_x + view_w + margin + i * 55.0
+                raw_x = self.cam_x + view_w + margin + i * 55
             else:
-                raw_x = self.cam_x - margin - i * 55.0
+                raw_x = self.cam_x - margin - i * 55
 
             if raw_x > max_x:
-                raw_x = max(min_x, min(max_x, self.cam_x - margin - i * 55.00))
+                raw_x = max(min_x, min(max_x, self.cam_x - margin - i * 55))
             if raw_x < min_x:
-                raw_x = max(min_x, min(max_x, self.cam_x + view_w + margin + i * 55.0))
+                raw_x = max(min_x, min(max_x, self.cam_x + view_w + margin + i * 55))
 
             spawn_x = max(min_x, min(max_x, raw_x))
-            spawn_y = self._find_spawn_y_above_blocks(spawn_x, self.level.mark_spawn[1] + 40.0)
+            spawn_y = self._find_spawn_y_above_blocks(spawn_x, self.level.mark_spawn[1] + 40)
             self.enemies.append(Enemy(x=spawn_x, y=spawn_y))
 
         self.remaining_to_spawn -= wave_count
@@ -148,11 +148,11 @@ class GameView(arcade.View):
             self._apply_spawns()
             self._setup_level_encounters()
 
-    def on_mouse_press(self, x: float, y: float, button: int, modifiers: int) -> None:
+    def on_mouse_press(self, x: int, y: int, button: int, modifiers: int) -> None:
         if button != arcade.MOUSE_BUTTON_LEFT:
             return
         world_mouse_x = x + self.cam_x
-        world_mouse_y = float(y)
+        world_mouse_y = int(y)
         
         if world_mouse_x < self.active_player.x:
             self.active_player.facing = -1
@@ -161,17 +161,17 @@ class GameView(arcade.View):
         
         if self.active_player == self.mark:
             weapon_stats = {
-                "katana": (115.0, 45),
-                "axe": (105.0, 65),
-                "bat": (125.0, 35),
-            }.get(self.mark.current_weapon or "", (115.0, 45))
+                "katana": (115, 45),
+                "axe": (105, 65),
+                "bat": (125, 35),
+            }.get(self.mark.current_weapon or "", (115, 45))
             reach, damage = weapon_stats
         else: 
             reach = 95.0
             damage = 25
         
         best_enemy: Enemy | None = None
-        best_score: float | None = None
+        best_score: int | None = None
         
         for enemy in self.enemies:
             if not enemy.alive:
@@ -320,7 +320,7 @@ class GameView(arcade.View):
      
 
     
-    def on_update(self, delta_time: float) -> None:
+    def on_update(self, delta_time: int) -> None:
         dt = min(delta_time, 0.05)
         #movement
         move_dir = int(self.right_pressed) - int(self.left_pressed)
