@@ -5,6 +5,7 @@ from levels import load_txt_level
 import math
 from enemies import EnemyStats, Enemy
 import random
+from menu import PauseMenuView
 
 MIN_WAVE_SIZE = 3
 MAX_WAVE_SIZE = 7
@@ -88,6 +89,10 @@ class GameView(arcade.View):
         self.level = load_txt_level(LEVEL_FILES[self.current_level_index], TILE_SIZE)
         self._apply_spawns()
         self._setup_level_encounters()
+
+    def on_hide_view(self) -> None:
+        self.left_pressed = False
+        self.right_pressed = False
 
     def _find_spawn_y_above_blocks(self, x: float, fallback_y: float) -> float:
         highest_top: float | None = None
@@ -396,7 +401,7 @@ class GameView(arcade.View):
         elif key in DEFAULT_KEYMAP["SKILL"]:
             self.use_skill()        
         elif key == arcade.key.ESCAPE:
-            arcade.exit()         
+            self.window.show_view(PauseMenuView(self))         
 
     
     def on_key_release(self, key: int, modifiers: int) -> None:
